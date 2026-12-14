@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icons'
 import Modal from '../components/Modal'
 import { ensureFonts } from '../lib/fonts'
+import { loadLogo } from '../lib/logo'
 import { FRAME_H, FRAME_W, clampTransform, defaultTransform, loadPhoto, renderComposite, renderFinal } from '../lib/frame'
 import { canShareFile, downloadBlob, shareFile } from '../lib/download'
 import { EVENT } from '../config'
+import confetti from 'canvas-confetti'
 
 const PREVIEW_SCALE = 2 / 3 // preview canvas is 720 × 1280
 const MAX_ZOOM = 4
@@ -33,7 +35,7 @@ export default function PhotoFrame() {
   const [generating, setGenerating] = useState(false)
 
   useEffect(() => { document.title = "I'll Be There! · Christmas Under the Stars" }, [])
-  useEffect(() => { ensureFonts().then(() => setFontsReady(true)) }, [])
+  useEffect(() => { Promise.all([ensureFonts(), loadLogo()]).then(() => setFontsReady(true)) }, [])
 
   const setTransform = useCallback((updater) => {
     setTransformState((prev) => {
@@ -146,6 +148,7 @@ export default function PhotoFrame() {
       const blob = await renderFinal({ img, transform: tRef.current || transform, name })
       if (result) URL.revokeObjectURL(result.url)
       setResult({ blob, url: URL.createObjectURL(blob) })
+      confetti({ particleCount: 110, spread: 80, origin: { y: 0.4 }, colors: ['#d6b46c', '#f0dcae', '#c4142f', '#ffffff'], zIndex: 300 })
     } catch {
       setError('Something went wrong creating your picture. Please try again.')
     } finally {

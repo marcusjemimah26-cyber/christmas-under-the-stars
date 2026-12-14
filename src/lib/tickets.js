@@ -2,6 +2,7 @@
 import QRCode from 'qrcode'
 import { EVENT } from '../config'
 import { ensureFonts } from './fonts'
+import { drawLogoBadge, getLogo, loadLogo } from './logo'
 import {
   PALETTE, drawDivider, drawSparkle, drawStarfield, fitFont, goldGradient, roundRectPath, spacedText,
 } from './canvasArt'
@@ -27,7 +28,7 @@ async function qrCanvas(text) {
  * @returns {Promise<HTMLCanvasElement>}
  */
 export async function renderTicket({ ticketNumber, name, index, total }) {
-  await ensureFonts()
+  await Promise.all([ensureFonts(), loadLogo()])
   const c = document.createElement('canvas')
   c.width = TICKET_W
   c.height = TICKET_H
@@ -73,7 +74,15 @@ export async function renderTicket({ ticketNumber, name, index, total }) {
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = PALETTE.gold
   ctx.font = '700 22px Manrope'
-  spacedText(ctx, `${EVENT.organiser}  ·  ${EVENT.university.toUpperCase()}`, 84, 100, 6, 'left')
+  if (getLogo()) {
+    const bh = 96
+    const img = getLogo()
+    const bw = bh * 0.86 * (img.width / img.height) + bh * 0.32
+    drawLogoBadge(ctx, 84 + bw / 2, 94, bh, { shadow: false })
+    spacedText(ctx, EVENT.university.toUpperCase(), 84 + bw + 24, 102, 6, 'left')
+  } else {
+    spacedText(ctx, `${EVENT.organiser}  ·  ${EVENT.university.toUpperCase()}`, 84, 100, 6, 'left')
+  }
 
   // "RAFFLE TICKET" pill
   ctx.font = '800 20px Manrope'

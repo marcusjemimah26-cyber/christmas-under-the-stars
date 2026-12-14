@@ -1,6 +1,7 @@
 // The official "I'll Be There!" frame — 1080 × 1920 (WhatsApp Status / Instagram Story).
 // The frame is drawn in code so it is identical for everyone and stays razor sharp.
 import { EVENT } from '../config'
+import { drawLogoBadge, getLogo } from './logo'
 import {
   PALETTE, archPath, drawDivider, drawSparkle, drawStarfield, fitFont, goldGradient, roundRectPath, spacedText,
 } from './canvasArt'
@@ -8,7 +9,7 @@ import {
 export const FRAME_W = 1080
 export const FRAME_H = 1920
 // Photo window (arch)
-export const WIN = { x: 150, y: 395, w: 780, h: 1005 }
+export const WIN = { x: 150, y: 418, w: 780, h: 982 }
 
 let overlayCache = null
 
@@ -30,7 +31,7 @@ function drawBackground(ctx) {
 
   drawStarfield(ctx, { w: FRAME_W, h: FRAME_H, seed: 1215, count: 170, sparkles: 0 })
   // a few hand-placed sparkles
-  ;[[118, 520, 20], [968, 460, 26], [92, 1180, 14], [990, 1090, 16], [210, 330, 10], [880, 300, 12], [960, 1480, 18], [120, 1500, 12]]
+  ;[[118, 520, 20], [968, 460, 26], [92, 1180, 14], [990, 1090, 16], [180, 120, 10], [900, 110, 12], [960, 1480, 18], [120, 1500, 12]]
     .forEach(([x, y, r]) => drawSparkle(ctx, x, y, r))
 }
 
@@ -50,18 +51,22 @@ function drawBorder(ctx) {
 
 function drawTexts(ctx) {
   ctx.textBaseline = 'alphabetic'
-  // Organiser line
-  ctx.fillStyle = PALETTE.gold
-  ctx.font = '700 25px Manrope'
-  spacedText(ctx, `${EVENT.organiser}  ·  ${EVENT.university.toUpperCase()}`, 540, 140, 7)
+  // Organiser: logo badge (falls back to text if the logo is missing)
+  if (getLogo()) {
+    drawLogoBadge(ctx, 540, 138, 142)
+  } else {
+    ctx.fillStyle = PALETTE.gold
+    ctx.font = '700 25px Manrope'
+    spacedText(ctx, `${EVENT.organiser}  ·  ${EVENT.university.toUpperCase()}`, 540, 140, 7)
+  }
 
   // Headline
   ctx.fillStyle = PALETTE.white
   ctx.shadowColor = 'rgba(0,0,0,0.35)'
   ctx.shadowBlur = 18
-  ctx.font = '400 150px "Pinyon Script"'
+  ctx.font = getLogo() ? '400 138px "Pinyon Script"' : '400 150px "Pinyon Script"'
   ctx.textAlign = 'center'
-  ctx.fillText("I'll Be There!", 540, 318)
+  ctx.fillText("I'll Be There!", 540, getLogo() ? 340 : 318)
   ctx.shadowBlur = 0
 
   // Event title
@@ -80,7 +85,7 @@ function drawTexts(ctx) {
   spacedText(ctx, EVENT.dateLong.toUpperCase().replace(', ', '  ·  '), 540, 1790, 6)
   ctx.fillStyle = 'rgba(240,220,174,0.75)'
   ctx.font = '600 24px Manrope'
-  spacedText(ctx, EVENT.hashtag, 540, 1840, 2)
+  spacedText(ctx, `${EVENT.university.toUpperCase()}  ·  ${EVENT.hashtag}`, 540, 1840, 2)
 }
 
 function drawWindowBorder(ctx) {
@@ -95,7 +100,7 @@ function drawWindowBorder(ctx) {
   archPath(ctx, x, y, w, h, 36)
   ctx.stroke()
   ctx.restore()
-  drawSparkle(ctx, x + w / 2, y - 22, 22)
+  drawSparkle(ctx, x + w / 2, y - 22, 18)
 }
 
 /** The frame with a transparent photo window. Built once and cached. */

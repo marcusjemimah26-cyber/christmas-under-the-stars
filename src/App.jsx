@@ -9,6 +9,7 @@ const Raffle = lazy(() => import('./pages/Raffle'))
 const AdminLogin = lazy(() => import('./pages/AdminLogin'))
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'))
 const RaffleDraw = lazy(() => import('./pages/RaffleDraw'))
+const Winners = lazy(() => import('./pages/Winners'))
 
 const Loading = () => <div className="empty-state"><div className="spinner" style={{ margin: '0 auto' }} /></div>
 
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/ill-be-there" element={<PhotoFrame />} />
           <Route path="/raffle" element={<Raffle />} />
+          <Route path="/winners" element={<Winners />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin" element={<AdminGuard><AdminDashboard /></AdminGuard>} />
           <Route path="*" element={<NotFound />} />

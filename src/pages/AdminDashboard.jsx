@@ -55,6 +55,13 @@ export default function AdminDashboard() {
 
   const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(''), 5000) }
 
+  const dups = useMemo(() => {
+    const m = new Map()
+    rows.forEach((r) => { const k = nameKey(r.full_name); m.set(k, (m.get(k) || 0) + 1) })
+    return m
+  }, [rows])
+  const dupCount = rows.filter((r) => dups.get(nameKey(r.full_name)) > 1).length
+
   const filtered = useMemo(() => {
     const q = query.trim()
     let list = rows
@@ -64,7 +71,6 @@ export default function AdminDashboard() {
       list = rows.filter((r) => {
         const nk = nameKey(r.full_name)
         if (tokens.length && tokens.every((t) => nk.includes(t))) return true
-        if (r.attendee_code.replace(/-/g, '').includes(qUpper.replace(/-/g, ''))) return true
         return r.ticket_numbers.some((t) => t.includes(qUpper))
       })
     }
@@ -101,12 +107,13 @@ export default function AdminDashboard() {
       </div>
 
       {error && <div className="alert alert-error mb-2"><Icon.Alert />{error}</div>}
+      {dupCount > 0 && <div className="alert alert-error mb-2"><Icon.Alert /><span>{dupCount} attendees share a name with someone else. They can't get their tickets by name. Edit their names (e.g. add a middle name) or generate their tickets with the 🎟 button.</span></div>}
       {notice && <div className="alert alert-ok mb-2"><Icon.Check />{notice}</div>}
 
       <div className="toolbar">
         <div className="search">
           <Icon.Search />
-          <input className="input" placeholder="Search name, attendee code or ticket number…" value={query}
+          <input className="input" placeholder="Search name or ticket number…" value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} aria-label="Search attendees" />
         </div>
         <select className="input" style={{ width: 'auto', minHeight: 46 }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
@@ -142,14 +149,13 @@ export default function AdminDashboard() {
             <table className="data">
               <thead>
                 <tr>
-                  <th>Full name</th><th>Attendee code</th><th className="num">Purchased</th><th className="num">Generated</th><th>Ticket numbers</th><th style={{ textAlign: 'right' }}>Actions</th>
+                  <th>Full name</th><th className="num">Purchased</th><th className="num">Generated</th><th>Ticket numbers</th><th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.slice(0, limit).map((r) => (
                   <tr key={r.id}>
-                    <td style={{ fontWeight: 600 }}>{r.full_name}</td>
-                    <td><span className="code">{r.attendee_code}</span></td>
+                    <td style={{ fontWeight: 600 }}>{r.full_name} <DupBadge r={r} dups={dups} /></td>
                     <td className="num">{r.tickets_purchased}</td>
                     <td className="num"><Status r={r} /></td>
                     <td style={{ maxWidth: 280 }}><TicketNums nums={r.ticket_numbers} /></td>
@@ -165,7 +171,7 @@ export default function AdminDashboard() {
                 <div className="top">
                   <div>
                     <h3>{r.full_name}</h3>
-                    <span className="code">{r.attendee_code}</span>
+                    <DupBadge r={r} dups={dups} />
                   </div>
                   <Status r={r} />
                 </div>
@@ -183,14 +189,19 @@ export default function AdminDashboard() {
 
       <DangerZone onDone={afterChange} />
 
-      {modal?.type === 'add' && <AttendeeForm onClose={close} onSaved={afterChange} />}
-      {modal?.type === 'edit' && <AttendeeForm row={modal.row} onClose={close} onSaved={afterChange} />}
+      {modal?.type === 'add' && <AttendeeForm rows={rows} onClose={close} onSaved={afterChange} />}
+      {modal?.type === 'edit' && <AttendeeForm rows={rows} row={modal.row} onClose={close} onSaved={afterChange} />}
       {modal?.type === 'delete' && <DeleteModal row={modal.row} onClose={close} onDone={afterChange} />}
       {modal?.type === 'import' && <ImportModal onClose={close} onDone={afterChange} />}
       {modal?.type === 'share' && <ShareModal row={modal.row} onClose={close} />}
       {modal?.type === 'tickets' && <TicketsModal row={modal.row} onClose={close} onChanged={load} />}
     </div>
   )
+}
+
+function DupBadge({ r, dups }) {
+  if ((dups.get(nameKey(r.full_name)) || 0) < 2) return null
+  return <span className="badge pending" title="Another attendee has the same name">Same name</span>
 }
 
 function Status({ r }) {
@@ -218,7 +229,7 @@ function TicketNums({ nums }) {
 function RowActions({ r, setModal }) {
   return (
     <div className="actions">
-      <button className="btn btn-sm btn-ghost" title="Send code" aria-label={`Send code to ${r.full_name}`} onClick={() => setModal({ type: 'share', row: r })}><Icon.Message /></button>
+      <button className="btn btn-sm btn-ghost" title="Send message" aria-label={`Send message to ${r.full_name}`} onClick={() => setModal({ type: 'share', row: r })}><Icon.Message /></button>
       <button className="btn btn-sm btn-ghost" title="View / generate tickets" aria-label={`Tickets for ${r.full_name}`} onClick={() => setModal({ type: 'tickets', row: r })}><Icon.Ticket /></button>
       <button className="btn btn-sm btn-ghost" title="Edit" aria-label={`Edit ${r.full_name}`} onClick={() => setModal({ type: 'edit', row: r })}><Icon.Edit /></button>
       <button className="btn btn-sm btn-ghost" title="Delete" aria-label={`Delete ${r.full_name}`} onClick={() => setModal({ type: 'delete', row: r })}><Icon.Trash /></button>
@@ -227,11 +238,10 @@ function RowActions({ r, setModal }) {
 }
 
 // ------------------------------------------------------------------
-function AttendeeForm({ row, onClose, onSaved }) {
+function AttendeeForm({ row, rows, onClose, onSaved }) {
   const editing = Boolean(row)
   const [name, setName] = useState(row?.full_name ?? '')
   const [tickets, setTickets] = useState(row?.tickets_purchased ?? 1)
-  const [code, setCode] = useState(row?.attendee_code ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -242,11 +252,15 @@ function AttendeeForm({ row, onClose, onSaved }) {
     if (name.trim().length < 2) return setError('Please enter the full name.')
     if (!Number.isInteger(n) || n < 0 || n > 1000) return setError('Tickets must be a whole number between 0 and 1000.')
     if (editing && n < row.tickets_generated) return setError(`This attendee already has ${row.tickets_generated} generated ticket(s), so the number can't go below that.`)
-    const payload = { full_name: name.trim(), tickets_purchased: n, attendee_code: code.trim() ? code.trim().toUpperCase() : null }
+    const key = nameKey(name)
+    if (rows.some((r) => r.id !== row?.id && nameKey(r.full_name) === key)) {
+      return setError('Someone with this exact name is already on the list. Attendees now get tickets with their name only, so each name must be different. Edit the existing person instead, or add a middle name to tell them apart.')
+    }
+    const payload = { full_name: name.trim(), tickets_purchased: n }
     setBusy(true)
     try {
       const q = editing
-        ? supabase.from('attendees').update({ ...payload, attendee_code: payload.attendee_code || row.attendee_code }).eq('id', row.id)
+        ? supabase.from('attendees').update(payload).eq('id', row.id)
         : supabase.from('attendees').insert(payload)
       const { error: err } = await q
       if (err) throw err
@@ -269,11 +283,6 @@ function AttendeeForm({ row, onClose, onSaved }) {
           <label htmlFor="f-tickets">Raffle tickets purchased</label>
           <input id="f-tickets" className="input" type="number" inputMode="numeric" min={editing ? row.tickets_generated : 0} max={1000} value={tickets} onChange={(e) => setTickets(e.target.value)} />
           {editing && row.tickets_generated > 0 && <span className="hint">{row.tickets_generated} already generated — you can increase but not reduce below this.</span>}
-        </div>
-        <div className="field">
-          <label htmlFor="f-code">Attendee code</label>
-          <input id="f-code" className="input code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={24} placeholder={editing ? '' : 'Leave blank to auto-generate'} />
-          <span className="hint">{editing ? 'Changing the code means the attendee must use the new one.' : 'A secure code like CBG-7K4M9P is created automatically.'}</span>
         </div>
         {error && <div className="alert alert-error mb-2"><Icon.Alert />{error}</div>}
         <div className="btn-row">
@@ -302,7 +311,7 @@ function DeleteModal({ row, onClose, onDone }) {
   }
   return (
     <Modal title="Delete attendee?" onClose={onClose}>
-      <p>You are about to delete <strong>{row.full_name}</strong> ({row.attendee_code}).</p>
+      <p>You are about to delete <strong>{row.full_name}</strong>.</p>
       {row.tickets_generated > 0 && (
         <div className="alert alert-error mb-2"><Icon.Alert />Their {row.tickets_generated} generated ticket(s) ({row.ticket_numbers.join(', ')}) will be permanently removed from the draw. Ticket numbers are never reused.</div>
       )}
@@ -319,21 +328,18 @@ function DeleteModal({ row, onClose, onDone }) {
 function ShareModal({ row, onClose }) {
   const url = `${window.location.origin}/raffle`
   const first = row.full_name.split(' ')[0]
-  const message = `Hello ${first}! Your raffle ticket purchase for ${EVENT.name} (${EVENT.organiser}, ${EVENT.university}) has been verified.
+  const message = `Hello ${first}! Your raffle ticket purchase for ${EVENT.name} (${EVENT.organiser}, ${EVENT.university}) has been confirmed: ${row.tickets_purchased} ticket${row.tickets_purchased === 1 ? '' : 's'}.
 
-Full name: ${row.full_name}
-Attendee code: ${row.attendee_code}
-Raffle tickets: ${row.tickets_purchased}
+Get your tickets here (just type your full name: ${row.full_name}):
+${url}
 
-Get your tickets here: ${url}
-
-The live draw is on ${EVENT.dateLong}. See you under the stars!`
+The live draw is on ${EVENT.dateLong}${EVENT.time ? ` at ${EVENT.time}` : ''}. See you under the stars!`
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { /* ignore */ }
   }
   return (
-    <Modal title="Send attendee code" onClose={onClose}>
+    <Modal title="Send message" onClose={onClose}>
       <textarea className="input" rows={10} readOnly value={message} style={{ resize: 'vertical', fontSize: 14 }} />
       <div className="btn-row mt-2">
         <button className="btn btn-gold" onClick={copy}><Icon.Copy />{copied ? 'Copied!' : 'Copy message'}</button>
@@ -376,7 +382,7 @@ function TicketsModal({ row, onClose, onChanged }) {
 
   return (
     <Modal title={`Tickets · ${row.full_name}`} onClose={onClose} wide>
-      <p className="muted">Purchased {row.tickets_purchased} · Code <span className="code">{row.attendee_code}</span></p>
+      <p className="muted">Purchased {row.tickets_purchased}</p>
       {error && <div className="alert alert-error mb-2"><Icon.Alert />{error}</div>}
       {pending > 0 && (
         <div className="alert alert-info mb-2" style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -428,7 +434,7 @@ function ImportModal({ onClose, onDone }) {
     }
   }
 
-  const built = useMemo(() => (rows && mapping ? buildRecords(rows, mapping) : null), [rows, mapping])
+  const built = useMemo(() => (rows && mapping ? buildRecords(rows, { ...mapping, code: -1 }) : null), [rows, mapping])
   const columns = rows ? Math.max(...rows.slice(0, 50).map((r) => r.length)) : 0
   const colName = (i) => (mapping?.hasHeader ? rows[0][i] || `Column ${i + 1}` : `Column ${i + 1}`)
 
@@ -438,7 +444,7 @@ function ImportModal({ onClose, onDone }) {
     setError('')
     const total = { inserted: 0, updated: 0, unchanged: 0, skipped: [] }
     try {
-      const recs = built.records.map(({ full_name, tickets, code }) => ({ full_name, tickets, code }))
+      const recs = built.records.map(({ full_name, tickets }) => ({ full_name, tickets, code: null }))
       for (let i = 0; i < recs.length; i += 400) {
         const { data, error: err } = await supabase.rpc('admin_import_attendees', { p_rows: recs.slice(i, i + 400) })
         if (err) throw err
@@ -471,7 +477,7 @@ function ImportModal({ onClose, onDone }) {
             </div>
           </>
         )}
-        <p className="muted small mt-2">Next: use the message button next to each attendee to send them their code, or export the attendee list.</p>
+        <p className="muted small mt-2">Next: use the message button next to each attendee to tell them their tickets are ready.</p>
         <button className="btn btn-gold mt-2" onClick={() => onDone(`Import finished: ${result.inserted} added, ${result.updated} updated.`)}>Done</button>
       </Modal>
     )
@@ -485,7 +491,7 @@ function ImportModal({ onClose, onDone }) {
           <label htmlFor="import-file" className="dropzone">
             <Icon.Upload />
             <strong>Choose an Excel (.xlsx) or CSV file</strong>
-            <span className="muted small">One row per attendee, with a <b>name</b> column and a <b>number of tickets</b> column. An <b>attendee code</b> column is optional — codes are generated automatically.</span>
+            <span className="muted small">One row per attendee, with a <b>name</b> column and a <b>number of tickets</b> column. Attendees will get their tickets by typing their name, so check names are spelled correctly.</span>
           </label>
           <div className="alert alert-info mt-2"><Icon.Alert /><span>If a name is already in the database, its ticket count is <b>updated</b> to the number in the file (never below tickets already generated). Duplicate names inside the file are combined and their tickets added together.</span></div>
         </>
@@ -499,7 +505,6 @@ function ImportModal({ onClose, onDone }) {
             <ColumnSelect mapping={mapping} setMapping={setMapping} columns={columns} colName={colName} field="name" label="Name column" />
             <ColumnSelect mapping={mapping} setMapping={setMapping} columns={columns} colName={colName} field="surname" label="Surname column" optional />
             <ColumnSelect mapping={mapping} setMapping={setMapping} columns={columns} colName={colName} field="tickets" label="Tickets column" optional />
-            <ColumnSelect mapping={mapping} setMapping={setMapping} columns={columns} colName={colName} field="code" label="Code column" optional />
           </div>
           <label className="flex items-center gap-1 small mb-2" style={{ cursor: 'pointer' }}>
             <input type="checkbox" checked={mapping.hasHeader} onChange={(e) => setMapping({ ...mapping, hasHeader: e.target.checked })} />
@@ -516,10 +521,10 @@ function ImportModal({ onClose, onDone }) {
               </p>
               <div className="table-wrap preview-table">
                 <table className="data">
-                  <thead><tr><th>Name</th><th className="num">Tickets</th><th>Code</th><th>Rows</th></tr></thead>
+                  <thead><tr><th>Name</th><th className="num">Tickets</th><th>Rows</th></tr></thead>
                   <tbody>
                     {built.records.slice(0, 200).map((r, i) => (
-                      <tr key={i}><td>{r.full_name}</td><td className="num">{r.tickets}</td><td className="code">{r.code || <span className="muted small">auto</span>}</td><td className="muted small">{r.rows.join(', ')}</td></tr>
+                      <tr key={i}><td>{r.full_name}</td><td className="num">{r.tickets}</td><td className="muted small">{r.rows.join(', ')}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -564,18 +569,18 @@ function ExportMenu({ rows, onError }) {
     try {
       if (kind === 'attendees') {
         downloadCSV([
-          ['Full name', 'Attendee code', 'Tickets purchased', 'Tickets generated', 'Ticket numbers'],
-          ...rows.map((r) => [r.full_name, r.attendee_code, r.tickets_purchased, r.tickets_generated, r.ticket_numbers.join(' ')]),
+          ['Full name', 'Tickets purchased', 'Tickets generated', 'Ticket numbers'],
+          ...rows.map((r) => [r.full_name, r.tickets_purchased, r.tickets_generated, r.ticket_numbers.join(' ')]),
         ], `cus-attendees-${today()}.csv`)
       } else if (kind === 'tickets') {
         const [tickets, winners] = await Promise.all([
-          fetchAll(() => supabase.from('tickets').select('id, ticket_number, seq, created_at, attendee:attendees(full_name, attendee_code)').order('seq')),
+          fetchAll(() => supabase.from('tickets').select('id, ticket_number, seq, created_at, attendee:attendees(full_name)').order('seq')),
           fetchAll(() => supabase.from('winners').select('ticket_id, draw_order').order('draw_order')),
         ])
         const won = new Map(winners.map((w) => [w.ticket_id, w.draw_order]))
         downloadCSV([
-          ['Ticket number', 'Attendee', 'Attendee code', 'Generated at', 'Winner (draw #)'],
-          ...tickets.map((t) => [t.ticket_number, t.attendee?.full_name, t.attendee?.attendee_code, new Date(t.created_at).toLocaleString(), won.get(t.id) ?? '']),
+          ['Ticket number', 'Attendee', 'Generated at', 'Winner (draw #)'],
+          ...tickets.map((t) => [t.ticket_number, t.attendee?.full_name, new Date(t.created_at).toLocaleString(), won.get(t.id) ?? '']),
         ], `cus-raffle-tickets-${today()}.csv`)
       } else if (kind === 'winners') {
         const winners = await fetchAll(() => supabase.from('winners').select('*').order('draw_order'))
@@ -596,7 +601,7 @@ function ExportMenu({ rows, onError }) {
       <button className="btn" onClick={() => setOpen(!open)} disabled={busy}>{busy ? <span className="spinner" /> : <Icon.Download />}Export</button>
       {open && (
         <div className="menu-pop">
-          <button onClick={() => run('attendees')}>Attendees (CSV)<small>Names, codes, ticket counts & numbers</small></button>
+          <button onClick={() => run('attendees')}>Attendees (CSV)<small>Names, ticket counts & numbers</small></button>
           <button onClick={() => run('tickets')}>All raffle tickets (CSV)<small>One row per ticket, with owner</small></button>
           <button onClick={() => run('winners')}>Winners (CSV)<small>Full draw history</small></button>
         </div>

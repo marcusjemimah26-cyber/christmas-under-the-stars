@@ -3,7 +3,8 @@
 This is the event website for **Tuesday, 15 December 2026**. It has three features:
 
 * **I'll Be There!** (`/ill-be-there`): attendees put their photo into the official frame and download a 1080 × 1920 graphic. Everything happens on their own device. Photos are never uploaded or stored.
-* **Get Your Raffle Tickets** (`/raffle`): attendees enter their full name and attendee code. The server checks them against your list of verified payments and gives them exactly the number of tickets they paid for (CUS-001, CUS-002, …). Each ticket has a QR code. They can download the tickets as PNG images or as one PDF.
+* **Get Your Raffle Tickets** (`/raffle`): attendees type their full name (no code needed). The server checks it against your list of verified payments and gives them exactly the number of tickets they paid for (CUS-001, CUS-002, …). Each ticket has a QR code. They can download the tickets as PNG images or as one PDF.
+* **Winners** (`/winners`): a public page that updates by itself during the draw. Winners appear about 8 seconds after being drawn, so phones don't spoil the reveal on the projector. Attendees' own tickets are highlighted if they win.
 * **Admin** (`/admin`) and **Live Draw** (`/admin/draw`): a password-protected dashboard and a projector-ready raffle draw.
 
 Built with React (Vite), Supabase (Postgres, Auth and Row Level Security) and Vercel.
@@ -75,7 +76,9 @@ npm run dev
 
 ### Customising
 * Event details (start time for the countdown, venue, hashtag, logo) are all in `src/config.js`.
-* To show the CBGSA logo, add it as `public/cbgsa-logo.png` and set `logo: '/cbgsa-logo.png'`.
+* The CBGSA logo is `public/cbgsa-logo.jpg`. Replace that file to change it.
+* If your Supabase database was set up before the Winners page and name-only tickets were added, run `supabase/update-14-dec.sql` once in the SQL Editor.
+* Names must be unique: two attendees with the identical name can't collect tickets by name. The dashboard warns you, so add a middle name, or generate their tickets with the 🎟 button.
 * The frame artwork is in `src/lib/frame.js` and the ticket artwork is in `src/lib/tickets.js`.
 
 ### Rules the system enforces

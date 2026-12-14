@@ -163,7 +163,7 @@ export default function RaffleDraw() {
           </button>
           {error && <div className="alert alert-error"><Icon.Alert />{error}</div>}
           {!loading && eligible.length === 0 && !error && <p className="muted">No eligible tickets. Tickets appear here once attendees generate them.</p>}
-          <span className="kbd">Press <kbd>Space</kbd> to draw · winners are chosen on the server with a secure random generator</span>
+          <span className="kbd">Press <kbd>Space</kbd> to draw · guests can follow along at <b style={{ color: 'var(--gold-light)' }}>{window.location.host}/winners</b></span>
         </div>
       </section>
 

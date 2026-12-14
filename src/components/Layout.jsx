@@ -3,13 +3,16 @@ import { useEffect } from 'react'
 import { EVENT } from '../config'
 import { Icon } from './Icons'
 import Starfield from './Starfield'
+import { Snowfall } from './Festive'
 
 export function Brand() {
   return (
     <Link to="/" className="brand" aria-label={`${EVENT.name} home`}>
-      <span className="brand-mark">
-        {EVENT.logo ? <img src={EVENT.logo} alt="CBGSA logo" /> : <Icon.Star width="16" height="16" />}
-      </span>
+      {EVENT.logo ? (
+        <span className="brand-logo"><img src={EVENT.logo} alt="CBGSA logo" /></span>
+      ) : (
+        <span className="brand-mark"><Icon.Star width="16" height="16" /></span>
+      )}
       <span className="brand-text">
         <strong>Under the Stars</strong>
         <span>{EVENT.organiser} · UNILAG</span>
@@ -25,6 +28,7 @@ export default function Layout() {
   return (
     <div className={`app ${isAdmin ? '' : 'has-mobile-nav'}`}>
       <Starfield />
+      {!isAdmin && <Snowfall />}
       <header className="site-header">
         <div className="container">
           <Brand />
@@ -40,6 +44,7 @@ export default function Layout() {
                 <NavLink to="/" end>Home</NavLink>
                 <NavLink to="/ill-be-there">I'll Be There!</NavLink>
                 <NavLink to="/raffle">Raffle Tickets</NavLink>
+                <NavLink to="/winners">Winners</NavLink>
               </>
             )}
           </nav>
@@ -57,8 +62,9 @@ export default function Layout() {
       {!isAdmin && (
         <nav className="mobile-nav" aria-label="Main (mobile)">
           <NavLink to="/" end><Icon.Home />Home</NavLink>
-          <NavLink to="/ill-be-there"><Icon.Camera />I'll Be There</NavLink>
+          <NavLink to="/ill-be-there"><Icon.Camera />My Picture</NavLink>
           <NavLink to="/raffle"><Icon.Ticket />Raffle</NavLink>
+          <NavLink to="/winners"><Icon.Gift />Winners</NavLink>
         </nav>
       )}
     </div>
